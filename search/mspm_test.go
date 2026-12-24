@@ -1,6 +1,7 @@
 package mspm
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -55,5 +56,35 @@ func TestMultiTermMatch(t *testing.T) {
 	if 0 != output["Case"] {
 		t.Log("Test for case sensitive")
 		t.Errorf("Expected: %d, Got: %d", 0, output["Case"])
+	}
+}
+
+func TestMultiTermMatchOverlappingPrefixes(t *testing.T) {
+	tests := []struct {
+		name     string
+		patterns string
+		document string
+		expected Output
+	}{
+		{"term at the end that starts a longer one", "he\nhers", "she", Output{"he": 1}},
+		{"term of one byte that starts a longer one", "a\nab", "a b", Output{"a": 1}},
+		{"term after an unfinished one", "abc\nx", "abx", Output{"x": 1}},
+		{"term inside an unfinished one", "ab", "aab", Output{"ab": 1}},
+		{"longest term wins", "he\nhers", "hers", Output{"hers": 1}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			model := NewModel(tt.name)
+			model.Build(strings.NewReader(tt.patterns))
+
+			output, err := model.MultiTermMatch(strings.NewReader(tt.document))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(tt.expected, output) {
+				t.Errorf("Expected: %v, Got: %v", tt.expected, output)
+			}
+		})
 	}
 }
