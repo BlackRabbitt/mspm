@@ -42,41 +42,25 @@ func (model *M) MultiTermMatch(document io.Reader) (output Output, err error) {
 		return
 	}
 
-	var index byte
-	tNode := model.trieNode
-
-	// start and end pointer select the current valid term. It is adjusted itself over time.
-	startPointer := 0
-	endPointer := startPointer
-
-	for level := startPointer; level < len(content); level++ {
-		index = content[level]
-
-		if tNode.Children[index] == nil {
-			if endPointer > startPointer {
-				term := string(content[startPointer : endPointer+1])
-				output[term]++
+	for start := 0; start < len(content); {
+		// end is where the longest term that begins at start ends.
+		end := start
+		tNode := model.trieNode
+		for level := start; level < len(content); level++ {
+			if tNode = tNode.Children[content[level]]; tNode == nil {
+				break
 			}
-			startPointer = level + 1
-			endPointer = startPointer
-
-			tNode = model.trieNode
-			continue
+			if tNode.FinalState {
+				end = level + 1
+			}
 		}
 
-		tNode = tNode.Children[index]
-
-		if tNode.FinalState {
-			endPointer = level
-			if len(tNode.Children) > 0 {
-				continue
-			}
-			term := string(content[startPointer : endPointer+1]) // exclusive
-			output[term]++
-			startPointer = level + 1
-			tNode = model.trieNode
+		if end == start {
+			start++
 			continue
 		}
+		output[string(content[start:end])]++
+		start = end
 	}
 	return
 }
